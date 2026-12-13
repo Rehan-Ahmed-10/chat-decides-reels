@@ -1,0 +1,76 @@
+{
+ "style": "vertical 9:16, cinematic horror film, dark moody lighting, film grain, slow subtle camera movement, realistic, no text, no subtitles",
+ "negative": "text, subtitles, watermark, logo, cartoon, gore, blood, bright colors, low quality",
+ "stories": {
+  "h1_the_voice_note": [
+   {
+    "prompt": "Close-up of a smartphone glowing on a nightstand in a dark bedroom at 3 AM, a voice message notification lights up the screen"
+   },
+   {
+    "prompt": "Elderly woman's wrinkled hands holding prayer beads in a softly lit old room, faded warm memory tones, slow push in"
+   },
+   {
+    "prompt": "View down a dark apartment hallway toward a closed front door, thin light under the door, shadow of feet moving behind it"
+   },
+   {
+    "prompt": "Close-up of a front door handle in the dark slowly trembling as if someone outside is trying it"
+   }
+  ],
+  "h2_the_10th_floor": [
+   {
+    "prompt": "Inside an old apartment elevator, button panel with numbers and one strange extra button glowing red at the top, flickering fluorescent light"
+   },
+   {
+    "prompt": "Elevator doors slowly opening onto a dim, silent apartment corridor"
+   },
+   {
+    "prompt": "Fisheye view through a door peephole into a living room where a man sits on a sofa watching TV, his back to the door"
+   },
+   {
+    "prompt": "Shadowy man in a dark room slowly turning his head and raising one finger to his lips, face hidden in shadow"
+   }
+  ],
+  "h3_the_desert_road": [
+   {
+    "prompt": "Night driving point of view on an empty desert highway in Oman, headlights on the asphalt, starry sky, nothing for miles"
+   },
+   {
+    "prompt": "A lone man in a white dishdasha standing at the edge of a dark desert road at night, slowly waving, lit only by passing headlights"
+   },
+   {
+    "prompt": "Remote desert petrol station at night with flickering lights, empty pumps, eerie silence"
+   },
+   {
+    "prompt": "Car rear-view mirror at night showing a dark figure in a white dishdasha sitting in the back seat, slowly raising a hand"
+   }
+  ],
+  "h4_two_people_detected": [
+   {
+    "prompt": "Grainy black and white night-vision security camera view of an empty living room with a sofa and TV"
+   },
+   {
+    "prompt": "Night-vision security camera slowly panning toward a dark hallway and a half-open bedroom door"
+   },
+   {
+    "prompt": "A frightened person lying in bed in the dark, face lit only by a phone screen, bedroom door slightly open behind them"
+   },
+   {
+    "prompt": "Night-vision view of a dark bedroom with a tall faint shadowy figure standing very still beside the bed"
+   }
+  ],
+  "h5_the_mirror_rule": [
+   {
+    "prompt": "Old hostel corridor at 3 AM, dim yellow bulb, row of closed doors, empty and silent"
+   },
+   {
+    "prompt": "A paper notice taped to a bathroom door in a dark hostel corridor, flickering light"
+   },
+   {
+    "prompt": "Flickering light under a closed bathroom door in a dark hallway, shadow of two feet standing just behind it"
+   },
+   {
+    "prompt": "A fogged-up bathroom mirror in near darkness with a faint human shape behind the glass, slow push in"
+   }
+  ]
+ }
+}

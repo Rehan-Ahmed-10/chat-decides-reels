@@ -1,5 +1,6 @@
 """Original short horror stories as code-made reels: typed text, dark animated scene, drone, scare at the twist."""
 from base import *
+import os
 
 RED = (0.85, 0.12, 0.12)
 
@@ -35,6 +36,52 @@ def layout(ctx, words, size, maxw=920):
         cur.append((w, e, ww)); cw += (sp if len(cur) > 1 else 0) + ww
     if cur: rows.append((cur, cw))
     return rows, sp
+
+
+class VideoBG:
+    """Plays the story's Wan clips behind the text: each shot gets an equal slice of the story,
+    slowed down and ping-ponged so 5 s clips fill the time; darkened for readability."""
+    def __init__(self, folder, story_len):
+        import glob
+        self.files = sorted(glob.glob(os.path.join(folder, "*.mp4")), key=lambda p: int(os.path.basename(p).split(".")[0]))
+        self.slice = story_len / max(1, len(self.files)); self.cur = -1; self.frames = []
+
+    def load(self, k):
+        import cv2
+        cap = cv2.VideoCapture(self.files[k]); fr = []
+        while True:
+            ok, f = cap.read()
+            if not ok: break
+            h, w = f.shape[:2]; sc = max(540 / w, 960 / h)
+            f = cv2.resize(f, (int(w * sc + 1), int(h * sc + 1)), interpolation=cv2.INTER_AREA)
+            y = (f.shape[0] - 960) // 2; x = (f.shape[1] - 540) // 2
+            fr.append(cv2.cvtColor(f[y:y + 960, x:x + 540], cv2.COLOR_BGR2RGB))
+        self.frames = fr or [np.zeros((960, 540, 3), np.uint8)]; self.cur = k
+
+    def draw(self, ctx, t, inten):
+        import cv2
+        if not self.files: return False
+        k = min(len(self.files) - 1, int(max(0, t) / self.slice))
+        if k != self.cur: self.load(k)
+        lt = max(0, t) - k * self.slice
+        n = len(self.frames); p = int(lt * 30 * 0.6) % (2 * n - 1)
+        f = self.frames[p if p < n else 2 * n - 2 - p]
+        img = cv2.resize(f, (W, H), interpolation=cv2.INTER_LINEAR)
+        img = cv2.convertScaleAbs(img, alpha=0.5 - 0.12 * inten)
+        # fade between shots
+        edge = min(lt, self.slice - lt)
+        if edge < 0.5: img = cv2.convertScaleAbs(img, alpha=max(0.0, edge / 0.5))
+        blit_rgb(ctx, img, 0, 0)
+        return True
+
+def blit_rgb(ctx, img, x, y):
+    h, w, _ = img.shape
+    bgra = np.empty((h, w, 4), np.uint8)
+    bgra[..., 0] = img[..., 2]; bgra[..., 1] = img[..., 1]; bgra[..., 2] = img[..., 0]; bgra[..., 3] = 255
+    surf = cairo.ImageSurface.create_for_data(memoryview(bgra.reshape(-1)), cairo.FORMAT_ARGB32, w, h, w * 4)
+    ctx.set_source_surface(surf, x, y); ctx.paint()
+
+CLIPS_ROOT = os.environ.get("WAN_CLIPS", "")
 
 
 class Horror(Reel):
@@ -75,6 +122,10 @@ class Horror(Reel):
         self.vig = cairo.RadialGradient(W / 2, H / 2, 300, W / 2, H / 2, 1150)
         self.vig.add_color_stop_rgba(0, 0, 0, 0, 0); self.vig.add_color_stop_rgba(1, 0, 0, 0, 0.92)
         self.shown = set(); self.next_beat = 3.0
+        self.bg = None
+        d = os.path.join(CLIPS_ROOT, self.name) if CLIPS_ROOT else ""
+        if d and os.path.isdir(d):
+            self.bg = VideoBG(d, self.story_end)
 
     def scene(self, ctx, t, inten): pass
 
@@ -127,7 +178,12 @@ class Horror(Reel):
         ctx.save()
         if shake: ctx.translate(random.uniform(-shake, shake), random.uniform(-shake, shake))
         flick = random.random() < 0.03 + 0.07 * inten
-        self.scene(ctx, t, inten)
+        if self.bg and self.bg.draw(ctx, t, inten):
+            g = cairo.LinearGradient(0, 700, 0, 1320)
+            for p, a in ((0, 0), (0.25, 0.55), (0.75, 0.55), (1, 0)): g.add_color_stop_rgba(p, 0, 0, 0, a)
+            ctx.rectangle(0, 700, W, 620); ctx.set_source(g); ctx.fill()
+        else:
+            self.scene(ctx, t, inten)
         for L in self.sched:
             if L["a"] <= t < L["b"]:
                 if L["k"] not in self.shown:
