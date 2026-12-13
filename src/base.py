@@ -164,6 +164,14 @@ class Reel:
             a = int(t * SR)
             b = min(N, a + len(s))
             buf[a:b] += v * 0.35 * s[:b - a]
+        vc = getattr(self, "voice_clips", None)
+        if vc:
+            vb = np.zeros(N, np.float32); mask = np.zeros(N, np.float32)
+            for (t0, x) in vc:
+                a = int(t0 * SR); e = min(N, a + len(x))
+                vb[a:e] += x[:e - a]; mask[a:e] = 1
+            k = 4000; mask = np.convolve(mask, np.ones(k) / k, mode="same")
+            buf = buf * (1 - 0.45 * mask) + vb * 0.95
         # gentle compression
         buf = np.tanh(buf * 1.4) * 0.85
         pcm = (buf * 32767).astype(np.int16)

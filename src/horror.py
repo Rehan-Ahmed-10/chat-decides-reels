@@ -16,21 +16,52 @@ def wrap(ctx, s, size, maxw=920):
     return lines
 
 
+STYLE = {"!": "scare", "~": "ghost", "%": "imitate", "^": "tense"}
+
+def parse(line):
+    st = STYLE.get(line[0], "narr")
+    if line[0] in STYLE: line = line[1:]
+    words = [(w.strip("*"), w.startswith("*")) for w in line.split()]
+    return st, words
+
+def layout(ctx, words, size, maxw=920):
+    ctx.select_font_face("Inter", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD); ctx.set_font_size(size)
+    sp = ctx.text_extents(" ")[4] or size * 0.28
+    rows, cur, cw = [], [], 0
+    for w, e in words:
+        ww = ctx.text_extents(w)[4]
+        if cur and cw + sp + ww > maxw:
+            rows.append((cur, cw)); cur, cw = [], 0
+        cur.append((w, e, ww)); cw += (sp if len(cur) > 1 else 0) + ww
+    if cur: rows.append((cur, cw))
+    return rows, sp
+
+
 class Horror(Reel):
     pad = "horror"
     title = ""
-    lines = []          # list of str; a line starting with "!" is the scare line
-    knock_at = []       # indices of lines that trigger knocks
+    lines = []
+    knock_at = []
+    alt_voice = "bf_emma"
+    alt_styles = ()
     outro = ""
-    duration = 80
+    duration = 90
 
     def setup(self):
-        self.sched = []; t = 2.6
-        for k, s in enumerate(self.lines):
-            scare = s.startswith("!")
-            s = s.lstrip("!")
-            d = 1.3 + len(s.split()) * 0.36
-            self.sched.append((t, t + d, s, scare, k)); t += d + 0.25
+        import voice
+        self.sched = []; self.voice_clips = []; t = 2.4
+        for k, raw in enumerate(self.lines):
+            st, words = parse(raw)
+            vname = self.alt_voice if st in self.alt_styles else "bm_george"
+            clip = voice.say(" ".join(w for w, _ in words), st, vname)
+            dur = len(clip) / SR
+            self.voice_clips.append((t + 0.1, clip * 0.85))
+            speak = dur * 0.82
+            hold = dur + (0.9 if st in ("ghost", "imitate") else 0.45) + (2.0 if k in self.knock_at else 0)
+            if k in self.knock_at:
+                for j in range(3): self.note(t + dur + 0.2 + j * 0.45, 90, 0.95, "knock")
+            self.sched.append(dict(a=t, b=t + hold, st=st, words=words, speak=speak, k=k))
+            t += hold
         self.story_end = t
         self.scare_t = None
         self.grain = []
@@ -43,10 +74,8 @@ class Horror(Reel):
             self.grain.append((surf, bgra))
         self.vig = cairo.RadialGradient(W / 2, H / 2, 300, W / 2, H / 2, 1150)
         self.vig.add_color_stop_rgba(0, 0, 0, 0, 0); self.vig.add_color_stop_rgba(1, 0, 0, 0, 0.92)
-        self.shown = set()
-        self.next_beat = 3.0
+        self.shown = set(); self.next_beat = 3.0
 
-    # ---- per-story background motif
     def scene(self, ctx, t, inten): pass
 
     def eyes(self, ctx, t0, t):
@@ -62,58 +91,64 @@ class Horror(Reel):
             circle(ctx, dx, 0, 30, (0.6, 0, 0), a); circle(ctx, dx, 0, 12, (0, 0, 0), a)
         ctx.restore()
 
+    def draw_line(self, ctx, L, t, alpha, flick):
+        st = L["st"]
+        size = {"scare": 86, "ghost": 58, "imitate": 60}.get(st, 62)
+        base_col = {"scare": RED, "ghost": (0.72, 0.8, 0.9), "imitate": (0.8, 0.75, 0.85)}.get(st, (0.93, 0.92, 0.9))
+        rows, sp = layout(ctx, L["words"], size)
+        total = sum(len(w) + 1 for w, _ in L["words"])
+        shown = int(total * min(1, (t - L["a"]) / max(0.3, L["speak"])))
+        jit = {"scare": 9, "imitate": 3.5, "tense": 1.6, "ghost": 0}.get(st, 0)
+        y0 = 1000 - (len(rows) - 1) * size * 0.65
+        n = 0
+        for ri, (row, rw) in enumerate(rows):
+            x = W / 2 - rw / 2; y = y0 + ri * size * 1.3
+            for (w, emph, ww) in row:
+                if n >= shown: return
+                part = w[:max(0, shown - n)]
+                j = jit + (4 if emph else 0)
+                dx = random.uniform(-j, j) if j else 0; dy = random.uniform(-j, j) if j else 0
+                col = RED if emph else base_col
+                a = alpha
+                if st == "ghost": a *= 0.55 + 0.45 * abs(math.sin(t * 2.3 + n))
+                if flick: a *= 0.5
+                if emph or st == "scare":
+                    ctx.select_font_face("Inter", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD); ctx.set_font_size(size)
+                    for gx in (-3, 3):   # red ghosting behind scary words
+                        ctx.set_source_rgba(0.6, 0, 0, 0.35 * a); ctx.move_to(x + dx + gx, y + dy); ctx.show_text(part)
+                text(ctx, part, x + dx, y + dy, size, rgb=col, align="left", alpha=a)
+                x += ww + sp; n += len(w) + 1
+
     def frame(self, ctx, i, t):
-        inten = min(1.0, t / max(1, self.story_end))  # tension 0..1
+        inten = min(1.0, t / max(1, self.story_end))
         shake = 0
         if self.scare_t is not None and t - self.scare_t < 0.8:
             shake = 26 * (1 - (t - self.scare_t) / 0.8)
         ctx.save()
         if shake: ctx.translate(random.uniform(-shake, shake), random.uniform(-shake, shake))
-        flick = random.random() < 0.04 + 0.08 * inten
+        flick = random.random() < 0.03 + 0.07 * inten
         self.scene(ctx, t, inten)
-        # story text
-        for (a, b, s, scare, k) in self.sched:
-            if a <= t < b + 0.25:
-                if k not in self.shown:
-                    self.shown.add(k)
-                    if scare:
+        for L in self.sched:
+            if L["a"] <= t < L["b"]:
+                if L["k"] not in self.shown:
+                    self.shown.add(L["k"])
+                    if L["st"] == "scare":
                         self.scare_t = t
                         self.note(t, 55, 1.0, "boom"); self.note(t, 233, 0.9, "stinger")
-                    if k in self.knock_at:
-                        for j in range(3): self.note(t + 0.35 + j * 0.42, 90, 0.9, "knock")
-                n = int(len(s) * min(1, (t - a) / max(0.4, (b - a) * 0.45)))
-                for c in range(len(s[:n])):
-                    pass
-                vis = s[:n]
-                if n > 0 and (n < len(s)) and i % 2 == 0 and s[n - 1] != " ":
-                    self.note(t, 1800 + random.randint(0, 400), 0.04, "tick")
-                alpha = min(1, (b + 0.25 - t) * 4)
-                size = 84 if scare else 62
-                col = RED if scare else (0.93, 0.92, 0.9)
-                full = wrap(ctx, s, size)
-                # reveal char-wise across wrapped lines
-                left = len(vis); y0 = 1000 - (len(full) - 1) * size * 0.65
-                for li, ln in enumerate(full):
-                    part = ln[:max(0, left)]; left -= len(ln) + 1
-                    if part:
-                        text(ctx, part, W / 2 - ctx.text_extents(ln)[4] / 2, y0 + li * size * 1.3, size,
-                             rgb=col, align="left", alpha=alpha * (0.55 if flick else 1))
+                self.draw_line(ctx, L, t, min(1, (L["b"] - t) * 4), flick)
         if self.scare_t is not None:
             self.eyes(ctx, self.scare_t + 0.15, t)
         ctx.restore()
-        # heartbeat accelerating with tension
         if t >= self.next_beat and t < self.story_end:
-            self.note(t, 48, 0.55 + 0.4 * inten, "boom"); self.note(t + 0.22, 44, 0.4 + 0.3 * inten, "boom")
+            self.note(t, 48, 0.45 + 0.4 * inten, "boom"); self.note(t + 0.22, 44, 0.3 + 0.3 * inten, "boom")
             self.next_beat = t + max(0.55, 1.6 - 1.1 * inten)
-        # outro
-        if t > self.story_end + 1.2:
-            a = min(1, (t - self.story_end - 1.2) * 2)
+        if t > self.story_end + 1.0:
+            a = min(1, (t - self.story_end - 1.0) * 2)
             fade(ctx, 0.7 * a, (0, 0, 0))
             for li, ln in enumerate(wrap(ctx, self.outro, 58)):
                 text(ctx, ln, W / 2, 980 + li * 76, 58, rgb=(1, 0.85, 0.3), alpha=a)
             text(ctx, "@chat.decidestv", W / 2, 1300, 40, rgb=(0.7, 0.7, 0.75), alpha=a, weight="normal")
             if self.end_t is None: self.end_t = t + 2.2
-        # grain + vignette + flicker
         g, _ = self.grain[i % len(self.grain)]
         ctx.set_source_surface(g, 0, 0); ctx.paint_with_alpha(0.5)
         ctx.set_source(self.vig); ctx.paint()
@@ -124,7 +159,7 @@ class Horror(Reel):
         g.add_color_stop_rgba(0, 0, 0, 0, 0.9); g.add_color_stop_rgba(1, 0, 0, 0, 0)
         ctx.rectangle(0, 0, W, 380); ctx.set_source(g); ctx.fill()
         text(ctx, self.title, W / 2, 210, 76, rgb=RED)
-        text(ctx, "Don't watch this alone", W / 2, 290, 40, rgb=(0.75, 0.75, 0.78), weight="normal")
+        text(ctx, "Sound ON. Don't watch alone.", W / 2, 290, 40, rgb=(0.75, 0.75, 0.78), weight="normal")
 
 
 def cv2_resize(a):
@@ -137,18 +172,19 @@ class VoiceNote(Horror):
     name = "h1_the_voice_note"
     title = "THE VOICE NOTE"
     lines = ["My grandmother passed away last March.",
-             "Last night at 3:12 AM, her WhatsApp sent me a voice note.",
+             "Last night at 3:12 AM, her WhatsApp sent me a *voice* *note*.",
              "It was her voice. Soft. Tired. Exactly how I remember it.",
-             "\"Habibi, listen carefully.\"",
-             "\"Someone will knock on your door tonight. It will sound like me.\"",
-             "\"Do not open the door.\"",
-             "The voice note ended. Then I heard knocking.",
-             "Three soft knocks. Then her voice, right outside:",
-             "\"Habibi... it's cold out here. Open the door.\"",
-             "I didn't move. I didn't breathe.",
-             "My phone buzzed. A new voice note. Same number.",
-             "!\"Why didn't you open it? I said DO open the door.\""]
+             "~\"Habibi... listen carefully.\"",
+             "~\"Someone will knock on your door tonight. It will sound like me.\"",
+             "~\"Do *not* open the door.\"",
+             "^The voice note ended. Then I heard *knocking*.",
+             "^Three soft knocks. Then her voice, right outside...",
+             "%\"Habibi... it's cold out here. Open the door.\"",
+             "^I didn't move. I didn't *breathe*.",
+             "^My phone buzzed. A new voice note. Same number.",
+             "!\"Why didn't you open it? I said *DO* open the door.\""]
     knock_at = [6]
+    alt_styles = ("ghost", "imitate", "scare")
     outro = "Which one was really her? Comment below"
 
     def scene(self, ctx, t, inten):
@@ -169,22 +205,22 @@ class TenthFloor(Horror):
     title = "THE 10TH FLOOR"
     lines = ["My building has 9 floors. I've lived on the 9th for six years.",
              "Tonight the lift had a new button.",
-             "10.",
+             "^*Ten.*",
              "Same font. Same scratches. Like it was always there.",
-             "I didn't press it. The lift went up anyway.",
-             "The doors opened onto my own hallway. My door. My name on it.",
-             "Except my lights were on.",
-             "Through the peephole, someone was sitting on my sofa.",
-             "Watching my TV. Wearing my clothes.",
-             "He turned around slowly...",
-             "!...and put a finger to his lips."]
+             "^I didn't press it. The lift went up *anyway*.",
+             "^The doors opened onto my own hallway. My door. My name on it.",
+             "^Except my lights were *on*.",
+             "^Through the peephole, someone was sitting on my sofa.",
+             "^Watching my TV. Wearing *my* clothes.",
+             "%He turned around... slowly...",
+             "!...and put a finger to his *lips*."]
     outro = "Would you knock? Comment YES or NO"
 
     def scene(self, ctx, t, inten):
         ctx.rectangle(330, 470, 420, 1080); ctx.set_source_rgba(0.1, 0.1, 0.12, 0.9); ctx.fill()
-        lit = 10 if t > self.sched[2][0] else 9
+        lit = 10 if t > self.sched[2]["a"] else 9
         for n in range(1, 11):
-            if n == 10 and t < self.sched[1][0]: continue
+            if n == 10 and t < self.sched[1]["a"]: continue
             y = 1460 - (n - 1) * 100
             on = (n == lit) and (int(t * 3) % 2 == 0 or n == 9)
             circle(ctx, 540, y, 38, (0.9, 0.2, 0.15) if on else (0.25, 0.25, 0.28), 0.85)
@@ -194,18 +230,18 @@ class TenthFloor(Horror):
 class DesertRoad(Horror):
     name = "h3_the_desert_road"
     title = "THE DESERT ROAD"
-    lines = ["3 AM on the road to Salalah. Nothing for 200 km.",
-             "A man was standing by the road. Waving.",
+    lines = ["3 AM on the road to Salalah. Nothing for 200 kilometres.",
+             "A man was standing by the road. *Waving*.",
              "No car. No camel. No house. Just him.",
-             "I didn't stop. You never stop out there.",
-             "100 km later... the same man. Same white dishdasha. Still waving.",
-             "I pushed it to 170.",
-             "At the petrol station in Haima, the worker looked at my car and went pale.",
-             "\"Why did you let him ride with you?\"",
-             "I laughed. \"I'm alone.\"",
-             "He just pointed at my back seat.",
-             "I didn't turn around. I looked in the mirror.",
-             "!He was waving."]
+             "I didn't stop. You *never* stop out there.",
+             "^100 kilometres later... the same man. Same white dishdasha. Still *waving*.",
+             "^I pushed it to 170.",
+             "^At the petrol station in Haima, the worker looked at my car and went pale.",
+             "%\"Why did you let him ride with you?\"",
+             "^I laughed. \"I'm alone.\"",
+             "^He just pointed at my *back* *seat*.",
+             "^I didn't turn around. I looked in the *mirror*.",
+             "!He was *waving*."]
     outro = "Never stop on the desert road. Tag someone who drives at night."
 
     def scene(self, ctx, t, inten):
@@ -220,7 +256,7 @@ class DesertRoad(Horror):
             ctx.rectangle(540 - w / 2, y, w, h); ctx.set_source_rgba(0.9, 0.85, 0.6, 0.7 * z); ctx.fill()
         # the waving man appears at the horizon in two moments
         for idx in (1, 4):
-            a, b = self.sched[idx][0], self.sched[idx][1]
+            a, b = self.sched[idx]["a"], self.sched[idx]["b"]
             if a <= t < b + 1:
                 z = min(1, (t - a) / (b - a + 1))
                 y = hy + (H - hy) * z ** 2 * 0.5; s = 0.2 + 1.6 * z ** 2
@@ -239,20 +275,20 @@ class TwoPeople(Horror):
     title = "2 PEOPLE DETECTED"
     lines = ["I live alone. I put a smart camera in my living room for peace of mind.",
              "Tonight at 2:47 AM, it sent a notification.",
-             "\"Person detected in Living Room.\"",
+             "^\"Person detected in Living Room.\"",
              "Probably a shadow. It happens.",
-             "I opened the live feed. Empty room.",
-             "Another notification: \"2 people detected in Living Room.\"",
-             "I zoomed in. Still empty.",
-             "Then the camera slowly turned... towards the hallway.",
-             "Towards my bedroom.",
-             "I'm in bed right now, typing this.",
-             "!\"2 people detected in Bedroom.\""]
+             "I opened the live feed. *Empty* room.",
+             "^Another notification... \"*Two* people detected in Living Room.\"",
+             "^I zoomed in. Still *empty*.",
+             "^Then the camera slowly turned... towards the hallway.",
+             "^Towards my *bedroom*.",
+             "%I'm in bed right now... typing this.",
+             "!\"Two people detected in *Bedroom*.\""]
     outro = "Check your camera tonight. Comment if you're still awake."
 
     def scene(self, ctx, t, inten):
         pan = 0
-        if t > self.sched[7][0]: pan = min(1, (t - self.sched[7][0]) / 4) * 260
+        if t > self.sched[7]["a"]: pan = min(1, (t - self.sched[7]["a"]) / 4) * 260
         ctx.save(); ctx.translate(-pan, 0)
         ctx.rectangle(60, 470, 960 + pan * 2, 1080); ctx.set_source_rgba(0.12, 0.14, 0.12, 0.85); ctx.fill()
         ctx.rectangle(160, 1150, 460, 160); ctx.set_source_rgba(0.22, 0.24, 0.22, 0.9); ctx.fill()   # sofa
@@ -264,9 +300,9 @@ class TwoPeople(Horror):
         ss = int(t) % 60
         text(ctx, f"02:{47 + int(t) // 60:02d}:{ss:02d}", 980, 542, 30, rgb=(0.9, 0.9, 0.9), align="right", weight="normal")
         # detection boxes on empty space
-        if t > self.sched[2][0]:
+        if t > self.sched[2]["a"]:
             ctx.rectangle(260, 900, 170, 380); ctx.set_source_rgba(0.2, 1, 0.3, 0.7); ctx.set_line_width(4); ctx.stroke()
-        if t > self.sched[5][0] and t < self.sched[7][0] + 2:
+        if t > self.sched[5]["a"] and t < self.sched[7]["a"] + 2:
             ctx.rectangle(470, 880, 170, 400); ctx.set_source_rgba(0.2, 1, 0.3, 0.7); ctx.set_line_width(4); ctx.stroke()
 
 
@@ -274,16 +310,16 @@ class MirrorRule(Horror):
     name = "h5_the_mirror_rule"
     title = "THE MIRROR RULE"
     lines = ["My hostel had one rule written on the bathroom door:",
-             "\"Do not look in the mirror after 3 AM.\"",
+             "^\"Do *not* look in the mirror after 3 AM.\"",
              "Everyone joked about it.",
              "Tonight I woke up at 3:04. I needed water.",
-             "I walked past the bathroom with my eyes on the floor.",
-             "Then my roommate whispered from inside: \"Come look at this.\"",
-             "I almost opened the door.",
-             "Then my phone lit up. A message from my roommate:",
+             "^I walked past the bathroom with my eyes on the floor.",
+             "%Then my roommate whispered from inside... \"Come look at this.\"",
+             "^I almost opened the door.",
+             "^Then my phone lit up. A message from my roommate:",
              "\"Sorry bro, staying at my cousin's tonight. Back tomorrow.\"",
-             "The whisper came again. Closer to the door.",
-             "!\"Come look...\""]
+             "^The whisper came again. *Closer* to the door.",
+             "!\"Come... *LOOK*.\""]
     outro = "Part 2 is up to you. Comment OPEN or RUN"
 
     def scene(self, ctx, t, inten):
@@ -296,6 +332,6 @@ class MirrorRule(Horror):
         g.add_color_stop_rgba(0, 0.95, 0.9, 0.6, a); g.add_color_stop_rgba(1, 0.95, 0.9, 0.6, 0)
         ctx.rectangle(300, 1516, 480, 90); ctx.set_source(g); ctx.fill()
         # shadow of feet once the whisper comes closer
-        if t > self.sched[9][0]:
+        if t > self.sched[9]["a"]:
             for dx in (440, 600):
                 ctx.rectangle(dx, 1516, 50, 26); ctx.set_source_rgba(0, 0, 0, 0.9); ctx.fill()
