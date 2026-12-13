@@ -1,0 +1,27 @@
+{
+ "day1": [
+  "06_pathfinding_race",
+  "10_slime_mold_oman",
+  "05_battle_royale"
+ ],
+ "day2": [
+  "07_birth_month_battle",
+  "01_ring_escape",
+  "11_ant_colony_race"
+ ],
+ "day3": [
+  "08_gcc_battle",
+  "03_sort_race",
+  "14_evolution_20s"
+ ],
+ "day4": [
+  "09_kerala_districts_race",
+  "02_double_pendulums",
+  "15_wall_trick_vs_ai"
+ ],
+ "day5": [
+  "12_comment_decides_part1",
+  "04_marble_race",
+  "13_guess_the_bounces"
+ ]
+}
