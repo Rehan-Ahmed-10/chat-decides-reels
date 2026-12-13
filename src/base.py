@@ -96,7 +96,7 @@ class Reel:
         if frames_only is None:
             proc = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgra",
                                      "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-c:v", "libx264",
-                                     "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", tmp],
+                                     "-preset", "veryfast", "-crf", os.environ.get("REEL_CRF", "20"), "-pix_fmt", "yuv420p", tmp],
                                     stdin=subprocess.PIPE)
         nf = 0
         for i in range(n):
@@ -129,19 +129,30 @@ class Reel:
         buf = np.zeros(N, np.float32)
         # soft ambient pad so no reel is silent
         tt = np.arange(N) / SR
-        pad = 0.025 * (np.sin(2 * np.pi * 110 * tt) + 0.6 * np.sin(2 * np.pi * 164.8 * tt) + 0.4 * np.sin(2 * np.pi * 220.5 * tt))
-        pad *= 0.6 + 0.4 * np.sin(2 * np.pi * 0.2 * tt)
+        if getattr(self, "pad", "calm") == "horror":
+            pad = 0.05 * (np.sin(2 * np.pi * 55 * tt) + 0.8 * np.sin(2 * np.pi * 58.3 * tt) + 0.35 * np.sin(2 * np.pi * 77.8 * tt))
+            nz = np.random.randn(N).astype(np.float32)
+            k = 400; nz = np.convolve(nz, np.ones(k) / k, mode="same") * 0.9
+            pad = pad * (0.7 + 0.3 * np.sin(2 * np.pi * 0.07 * tt)) + nz
+        else:
+            pad = 0.025 * (np.sin(2 * np.pi * 110 * tt) + 0.6 * np.sin(2 * np.pi * 164.8 * tt) + 0.4 * np.sin(2 * np.pi * 220.5 * tt))
+            pad *= 0.6 + 0.4 * np.sin(2 * np.pi * 0.2 * tt)
         buf += pad.astype(np.float32)
         cache = {}
         for (t, f, v, kind) in self.events:
             key = (round(f, 1), kind)
             if key not in cache:
-                L = int(SR * (0.6 if kind == "pluck" else 0.12 if kind == "tick" else 1.2))
+                L = int(SR * (0.6 if kind == "pluck" else 0.12 if kind == "tick" else 0.35 if kind == "knock" else 2.5 if kind == "stinger" else 1.2))
                 x = np.arange(L) / SR
                 if kind == "tick":
                     s = np.sin(2 * np.pi * f * x) * np.exp(-x * 60)
                 elif kind == "bell":
                     s = (np.sin(2 * np.pi * f * x) + 0.4 * np.sin(2 * np.pi * f * 2.76 * x)) * np.exp(-x * 3.5)
+                elif kind == "knock":
+                    s = np.sin(2 * np.pi * f * x) * np.exp(-x * 40) + 0.5 * np.random.randn(L) * np.exp(-x * 90)
+                elif kind == "stinger":
+                    s = sum(np.sin(2 * np.pi * f * r * x) for r in (1, 1.059, 1.122, 1.414, 2.0, 2.12)) / 3 * np.exp(-x * 1.6)
+                    s += np.random.randn(L) * np.exp(-x * 6) * 0.6
                 elif kind == "boom":
                     s = np.sin(2 * np.pi * f * x * (1 - 0.4 * x)) * np.exp(-x * 4)
                 else:
