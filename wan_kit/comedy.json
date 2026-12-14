@@ -1,0 +1,74 @@
+{
+ "style": "vertical 9:16, 3D animated cartoon in a Pixar-like style, Indian Malayali family characters, expressive faces, soft cinematic lighting, smooth animation, comedic, no text, no subtitles",
+ "negative": "text, subtitles, watermark, logo, realistic photo, horror, blood, distorted faces, extra limbs, low quality",
+ "stories": {
+  "c1_gulf_dad_ac": [
+   {
+    "prompt": "A middle-aged Indian dad in a white vest asleep in a dark bedroom suddenly opens his eyes wide at night, alarm clock shows 2:00"
+   },
+   {
+    "prompt": "The dad tiptoeing across a dark bedroom like a secret agent, reaching for an air conditioner remote on a shelf"
+   },
+   {
+    "prompt": "A family sleeping in a hot bedroom, the room glowing orange like a desert, everyone sweating and tossing"
+   },
+   {
+    "prompt": "The dad standing proudly holding an AC remote and an electricity bill, smug satisfied face"
+   },
+   {
+    "prompt": "A teenage boy waking up drenched in sweat in bed, staring at the camera in disbelief"
+   }
+  ],
+  "c2_amma_finds_it": [
+   {
+    "prompt": "A teenage boy frantically searching a messy bedroom, clothes and pillows flying everywhere"
+   },
+   {
+    "prompt": "An Indian mother in a nightie standing in the bedroom doorway with arms crossed, calm and unimpressed"
+   },
+   {
+    "prompt": "The mother walking into the room in slow motion like a superhero, hair blowing in dramatic wind"
+   },
+   {
+    "prompt": "The mother calmly pulling a phone charger out of the exact drawer the boy searched, it glows with light"
+   },
+   {
+    "prompt": "The teenage boy frozen in shock with his mouth wide open"
+   }
+  ],
+  "c3_just_5_minutes": [
+   {
+    "prompt": "An Indian mother and her bored teenage son walking into a colourful traditional saree shop"
+   },
+   {
+    "prompt": "A shopkeeper throwing out endless stacks of colourful sarees onto a long counter, the pile keeps growing"
+   },
+   {
+    "prompt": "A bored teenage son sitting on a stool in a saree shop, a wall clock spinning very fast, his beard slowly growing"
+   },
+   {
+    "prompt": "The mother seriously comparing two almost identical red sarees, holding one in each hand"
+   },
+   {
+    "prompt": "The mother walking out of the shop with no bags, the son behind her completely exhausted and limp"
+   }
+  ],
+  "c4_ammachi_not_hungry": [
+   {
+    "prompt": "A Kerala grandmother in a traditional kitchen with steaming pots, her grandson sitting at the dining table"
+   },
+   {
+    "prompt": "The grandmother piling rice and curry onto an already full plate, a mountain of food"
+   },
+   {
+    "prompt": "The grandson covering his plate with both hands while the grandmother keeps serving food around his hands"
+   },
+   {
+    "prompt": "The grandmother holding a big ladle, determined, dramatic low angle shot"
+   },
+   {
+    "prompt": "The grandson lying on the floor next to the table with a huge round belly while the grandmother offers a bowl of payasam"
+   }
+  ]
+ }
+}

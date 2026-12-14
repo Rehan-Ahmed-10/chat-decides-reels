@@ -1,6 +1,7 @@
 """Generate horror-reel background clips with Alibaba Wan (Model Studio, international).
 
-Run:  py generate.py            (Windows)   or   python3 generate.py
+Run:  py generate.py                 horror clips (shots.json)
+      py generate.py comedy.json     comedy clips (comedy.json)
 Reads settings from .env next to this file and shots from shots.json.
 Clips are saved to clips/<story>/<shot>.mp4. Existing clips are skipped, so it is safe to re-run.
 Only Python's standard library is used: nothing to install.
@@ -62,9 +63,13 @@ def make(job):
         if st in ("FAILED", "CANCELED", "UNKNOWN"):
             return f"FAILED {story}/{i}: {s.get('message', s)}"
 
-cfg = json.load(open(os.path.join(HERE, "shots.json"), encoding="utf-8"))
+args = sys.argv[1:]
+shots_file = "shots.json"
+if args and args[0].endswith(".json"):
+    shots_file = args.pop(0)
+cfg = json.load(open(os.path.join(HERE, shots_file), encoding="utf-8"))
 STYLE, NEG = cfg["style"], cfg["negative"]
-only = sys.argv[1:]  # optional: story names to generate
+only = args  # optional: story names to generate
 jobs, secs = [], 0
 for story, shots in cfg["stories"].items():
     if only and story not in only: continue

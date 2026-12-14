@@ -129,7 +129,12 @@ class Reel:
         buf = np.zeros(N, np.float32)
         # soft ambient pad so no reel is silent
         tt = np.arange(N) / SR
-        if getattr(self, "pad", "calm") == "horror":
+        if getattr(self, "pad", "calm") == "none":
+            pad = np.zeros(N, np.float32)
+        elif getattr(self, "pad", "calm") == "comedy":
+            beat = 0.5; ph = (tt % beat) / beat
+            pad = 0.03 * np.sin(2 * np.pi * 55 * tt) * np.exp(-ph * 8) + 0.012 * np.sin(2 * np.pi * 392 * tt) * (np.floor(tt / beat) % 4 == 2) * np.exp(-ph * 6)
+        elif getattr(self, "pad", "calm") == "horror":
             pad = 0.05 * (np.sin(2 * np.pi * 55 * tt) + 0.8 * np.sin(2 * np.pi * 58.3 * tt) + 0.35 * np.sin(2 * np.pi * 77.8 * tt))
             nz = np.random.randn(N).astype(np.float32)
             k = 400; nz = np.convolve(nz, np.ones(k) / k, mode="same") * 0.9
@@ -142,7 +147,7 @@ class Reel:
         for (t, f, v, kind) in self.events:
             key = (round(f, 1), kind)
             if key not in cache:
-                L = int(SR * (0.6 if kind == "pluck" else 0.12 if kind == "tick" else 0.35 if kind == "knock" else 2.5 if kind == "stinger" else 1.2))
+                L = int(SR * (0.6 if kind == "pluck" else 0.12 if kind == "tick" else 0.35 if kind == "knock" else 2.5 if kind == "stinger" else 0.5 if kind in ("whoosh", "scratch") else 1.2))
                 x = np.arange(L) / SR
                 if kind == "tick":
                     s = np.sin(2 * np.pi * f * x) * np.exp(-x * 60)
@@ -153,6 +158,15 @@ class Reel:
                 elif kind == "stinger":
                     s = sum(np.sin(2 * np.pi * f * r * x) for r in (1, 1.059, 1.122, 1.414, 2.0, 2.12)) / 3 * np.exp(-x * 1.6)
                     s += np.random.randn(L) * np.exp(-x * 6) * 0.6
+                elif kind == "whoosh":
+                    s = np.random.randn(L) * np.sin(np.pi * x / x[-1]) ** 2
+                    s = np.convolve(s, np.ones(30) / 30, mode="same") * 2.5
+                elif kind == "boing":
+                    s = np.sin(2 * np.pi * np.cumsum(f * (1 + 0.6 * np.sin(2 * np.pi * 9 * x) * np.exp(-x * 4))) / SR) * np.exp(-x * 3)
+                elif kind == "ding":
+                    s = (np.sin(2 * np.pi * f * x) + 0.5 * np.sin(2 * np.pi * f * 2.0 * x)) * np.exp(-x * 2.5)
+                elif kind == "scratch":
+                    s = np.random.randn(L) * np.exp(-x * 6) * (0.5 + 0.5 * np.sign(np.sin(2 * np.pi * 14 * x)))
                 elif kind == "boom":
                     s = np.sin(2 * np.pi * f * x * (1 - 0.4 * x)) * np.exp(-x * 4)
                 else:

@@ -10,5 +10,6 @@ WAN KIT for @chat.decidestv
 6. Tell Claude "clips are ready". Claude reads the clips folder, adds the narration,
    scary text and sound, and posts the reels.
 
+For the 3D cartoon comedy reels:  py generate.py comedy.json   (20 clips, about $10)
 To make only one story:  py generate.py h3_the_desert_road
 Never send the .env file or the key to anyone, including Claude.

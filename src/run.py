@@ -1,6 +1,6 @@
 import sys, importlib, time
 sys.path.insert(0, __import__("os").path.dirname(__file__))
-mods = ["final", "horror"]
+mods = ["final", "horror", "comedy"]
 reels = {}
 for m in mods:
     try:
