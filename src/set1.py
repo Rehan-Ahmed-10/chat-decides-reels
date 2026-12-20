@@ -342,7 +342,7 @@ class MarbleRace(Reel):
         for m in self.m:
             pr = 1 if m["fin"] else min(1, m["p"][1] / self.course)
             circle(ctx, 60 + 960 * pr, 405, 12, self.teams[m["c"]][1])
-        if self.order:
+        if self.order and getattr(self, "show_winner", True):
             text(ctx, f"{self.teams[self.order[0]][0]} WINS", W / 2, 1650, 100, rgb=self.teams[self.order[0]][1])
             text(ctx, "  ".join(f"{k + 1}.{self.teams[c][0][:3]}" for k, c in enumerate(self.order[:6])), W / 2, 1750, 38,
                  weight="normal")
